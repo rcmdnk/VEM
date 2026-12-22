@@ -8,9 +8,9 @@ Worked with python 2.7.16 or later
 """
 
 import argparse
-import json
 import os
 import re
+import subprocess
 
 import rumps
 
@@ -20,8 +20,8 @@ __author__ = 'rcmdnk'
 __copyright__ = 'Copyright (c) 2020 rcmdnk'
 __credits__ = ['rcmdnk']
 __license__ = 'Apache License 2.0'
-__version__ = 'v0.2.0'
-__date__ = '03/May/2026'
+__version__ = 'v0.3.0'
+__date__ = '22/Dec/2026'
 __maintainer__ = 'rcmdnk'
 __email__ = 'rcmdnk@gmail.com'
 __url__ = 'https://github.com/rcmdnk/VEM'
@@ -31,8 +31,9 @@ DEBUG = True
 SETTING_FILE = os.environ['HOME'] + '/.config/vem/config'
 PLIST_FILE = os.environ['HOME'] + '/Library/LaunchAgents/vem.plist'
 CHECK_INTERVAL = 1
-KARABINER_JSON = '/Library/Application Support/org.pqrs/tmp/' \
-    'karabiner_grabber_manipulator_environment.json'
+# Karabiner-Elements 15.6.0 or later no longer exports variables,
+# so the mode is written to this file by the Vim Emulation rules.
+MODE_FILE = os.environ['HOME'] + '/.config/vim_emu/mode'
 ICON_SET = {'normal': 'images/normal.png', 'visual': 'images/visual.png',
             'insert': 'images/insert.png', 'command': 'images/command.png',
             'search': 'images/search.png', 'disabled': 'images/disabled.png'}
@@ -58,7 +59,9 @@ class VEM(rumps.App):
 
         self.setting_file = SETTING_FILE
         self.plist_file = PLIST_FILE
-        self.karabiner_json = KARABINER_JSON
+        self.mode_file = MODE_FILE
+        self.boot_time = self.get_boot_time()
+        self.current_icon = None
         self.icon_set = ICON_SET
         self.icon_set_gray = ICON_SET_GRAY
         self.icons = self.icon_set
@@ -171,27 +174,38 @@ class VEM(rumps.App):
             self.remove_me()
 
     def check_karabiner(self, sender):
-        if not os.path.exists(self.karabiner_json):
-            self.icon = self.icons['disabled']
-            return
-        with open(self.karabiner_json) as f:
-            kara = json.load(f)
-        if 'variables' not in kara \
-                or 'vim_emu_normal' not in kara['variables']:
-            self.icon = self.icons['disabled']
-            return
-        if kara['variables']['vim_emu_insert'] == 1:
-            self.icon = self.icons['insert']
-        elif kara['variables']['vim_emu_visual'] == 1 \
-                or kara['variables']['vim_emu_visual_line'] == 1:
-            self.icon = self.icons['visual']
-        elif kara['variables']['vim_emu_command'] == 1:
-            self.icon = self.icons['command']
-        elif kara['variables']['vim_emu_search'] == 1 \
-                or kara['variables']['vim_emu_search_input'] == 1:
-            self.icon = self.icons['search']
-        else:
-            self.icon = self.icons['normal']
+        icon = self.icons[self.read_mode()]
+        if icon != self.current_icon:
+            self.icon = icon
+            self.current_icon = icon
+
+    def read_mode(self):
+        try:
+            # The variables of Karabiner-Elements are reset at boot
+            # without writing the file,
+            # so the mode written before the boot is not valid anymore.
+            if os.path.getmtime(self.mode_file) < self.boot_time:
+                return 'insert'
+            with open(self.mode_file) as f:
+                mode = f.read().strip()
+        except (IOError, OSError):
+            return 'disabled'
+        if mode == '':
+            # The file is being written, keep the current icon.
+            for name, icon in self.icons.items():
+                if icon == self.current_icon:
+                    return name
+        if mode not in self.icons:
+            return 'disabled'
+        return mode
+
+    def get_boot_time(self):
+        try:
+            out = subprocess.check_output(['/usr/sbin/sysctl', '-n',
+                                           'kern.boottime'])
+            return int(re.search(r'sec = (\d+)', out.decode()).group(1))
+        except Exception:
+            return 0
 
     def read_settings(self):
         if not os.path.exists(self.setting_file):

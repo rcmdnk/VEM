@@ -72,6 +72,14 @@ and enable settings.
 
 Launch VEM.app.
 
+> **Note**
+> Karabiner-Elements 15.6.0 or later no longer exports its variables to a file,
+> so VEM v0.3.0 or later reads the current mode from **~/.config/vim_emu/mode**,
+> which is written by the Vim emulation rules when the mode is changed.
+> If the icon does not follow the mode, update the Vim emulation rules
+> in Karabiner-Elements to the latest ones.
+> The icon is shown as disabled if the file does not exist (the rules have never written the mode).
+
 # Menus
 
 * About: Show information of VEM.
@@ -84,11 +92,11 @@ Launch VEM.app.
 # How to build
 
 * Required Python
-    * **Python 3.12 installed with [Homebrew](https://brew.sh/) is required.**
+    * **Python 3.12 or later installed with [Homebrew](https://brew.sh/) is required.**
 
-            $ brew install python@3.12
+            $ brew install python@3.13
 
-    * Use the Homebrew Python directly (e.g. `/opt/homebrew/opt/python@3.12/bin/python3.12`).
+    * Use the Homebrew Python directly (e.g. `/opt/homebrew/opt/python@3.13/bin/python3.13`).
     * Python installed via `uv` or `mise` does **not** work. Those are
       [python-build-standalone](https://github.com/astral-sh/python-build-standalone)
       builds that statically link the standard library, so `py2app` fails with an error like:
@@ -105,7 +113,7 @@ Launch VEM.app.
       ([rumps](https://github.com/jaredks/rumps) and
       [py2app](https://pypi.python.org/pypi/py2app/)) into it:
 
-            $ /opt/homebrew/opt/python@3.12/bin/python3.12 -m venv venv
+            $ /opt/homebrew/opt/python@3.13/bin/python3.13 -m venv venv
             $ ./venv/bin/pip install rumps py2app
 
 * Test
